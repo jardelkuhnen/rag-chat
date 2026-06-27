@@ -1,0 +1,22 @@
+[
+  {
+    "content": "Nosso atendimento funciona de segunda a sexta, das 9h às 18h.",
+    "metadata": { "source": "faq", "topic": "horarios" }
+  },
+  {
+    "content": "Sábados e domingos não há atendimento presencial, apenas pelo chat online.",
+    "metadata": { "source": "faq", "topic": "horarios" }
+  },
+  {
+    "content": "Para suporte técnico, entre em contato pelo e-mail suporte@empresa.com ou ligue para 0800-123-4567.",
+    "metadata": { "source": "faq", "topic": "contato" }
+  },
+  {
+    "content": "O prazo de entrega padrão é de 3 a 7 dias úteis após a confirmação do pagamento.",
+    "metadata": { "source": "faq", "topic": "entregas" }
+  },
+  {
+    "content": "Aceitamos pagamento via cartão de crédito, boleto bancário e Pix.",
+    "metadata": { "source": "faq", "topic": "pagamentos" }
+  }
+]
