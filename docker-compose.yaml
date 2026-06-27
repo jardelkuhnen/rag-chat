@@ -10,12 +10,61 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 10s
     networks:
       - internal
+
+  mcp-server:
+    build:
+      context: ./mcp-server
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      - CHROMADB_URL=http://chromadb:8000
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - MCP_BASE_URL=http://mcp-server:8080
+    depends_on:
+      chromadb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - internal
+
+  chat-service:
+    build:
+      context: ./chat-service
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - MCP_SERVER_URL=http://mcp-server:8080
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - SESSION_MAX_COUNT=${SESSION_MAX_COUNT:-10000}
+      - SYSTEM_PROMPT=${SYSTEM_PROMPT:-}
+    depends_on:
+      mcp-server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - internal
+      - public
 
 volumes:
   chroma_data:
 
 networks:
   internal:
+    driver: bridge
+  public:
     driver: bridge
