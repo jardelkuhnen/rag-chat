@@ -21,7 +21,7 @@ func NewGetContextHandler(client QueryClient) GetContextHandlerFunc {
 	}
 }
 
-func NewMCPHandler(client QueryClient, baseURL string) http.Handler {
+func NewMCPHandler(client QueryClient) http.Handler {
 	s := server.NewMCPServer("mcp-server", "1.0.0")
 
 	tool := mcp.NewTool("get_context",
@@ -49,5 +49,5 @@ func NewMCPHandler(client QueryClient, baseURL string) http.Handler {
 		return mcp.NewToolResultText(string(result)), nil
 	})
 
-	return server.NewSSEServer(s, server.WithBaseURL(baseURL))
+	return server.NewStreamableHTTPServer(s)
 }

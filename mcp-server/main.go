@@ -20,7 +20,6 @@ func pingHandler(w http.ResponseWriter, r *http.Request) {
 func main() {
 	chromaURL := getenv("CHROMADB_URL", "http://chromadb:8000")
 	geminiKey := os.Getenv("GEMINI_API_KEY")
-	baseURL := getenv("MCP_BASE_URL", "http://mcp-server:8080")
 
 	client := chromadb.New(chromaURL, geminiKey)
 
@@ -30,7 +29,7 @@ func main() {
 	}
 
 	ingestHandler := ingest.New(client)
-	mcpHandler := mcpserver.NewMCPHandler(client, baseURL)
+	mcpHandler := mcpserver.NewMCPHandler(client)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /ping", pingHandler)

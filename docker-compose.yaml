@@ -23,7 +23,6 @@ services:
     environment:
       - CHROMADB_URL=http://chromadb:8000
       - GEMINI_API_KEY=${GEMINI_API_KEY}
-      - MCP_BASE_URL=http://mcp-server:8080
     depends_on:
       chromadb:
         condition: service_healthy

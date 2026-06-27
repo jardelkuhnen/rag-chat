@@ -1,11 +1,11 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
 export class MCPClient {
   private client: Client | null = null;
 
   async connect(url: string): Promise<void> {
-    const transport = new SSEClientTransport(new URL(`${url}/sse`));
+    const transport = new StreamableHTTPClientTransport(new URL(`${url}/mcp`));
     this.client = new Client(
       { name: "chat-service", version: "1.0.0" },
       { capabilities: {} }

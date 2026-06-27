@@ -27,7 +27,7 @@ export function buildAgent(mcpClient: MCPClient) {
   return createReactAgent({
     llm: model,
     tools,
-    messageModifier: systemPrompt,
+    prompt: systemPrompt,
   });
 }
 
@@ -39,7 +39,7 @@ export function logSuspiciousMessage(message: string): void {
 
 export function logConversationTimeline(messages: BaseMessage[]): void {
   const timeline = messages
-    .map((m) => `[${m._getType()}] ${String(m.content).slice(0, 80)}`)
+    .map((m) => `[${m.type}] ${String(m.content).slice(0, 80)}`)
     .join(" → ");
   console.log(`[TIMELINE] ${timeline}`);
 }
