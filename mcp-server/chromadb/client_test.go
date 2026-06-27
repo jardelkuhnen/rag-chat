@@ -10,31 +10,62 @@ import (
 	"github.com/jardelkuhnen/chat-rag/mcp-server/chromadb"
 )
 
+const testCollectionUUID = "test-uuid"
+
+// stubServer returns a test server that handles:
+//   - POST /api/v1/collections       → get_or_create collection, returns UUID
+//   - POST /api/v1/collections/<uuid>/query
+//   - POST /api/v1/collections/<uuid>/add
+//   - POST /v1beta/models/text-embedding-004:embedContent (Gemini stub)
+func stubServer(t *testing.T, handlers map[string]http.HandlerFunc) *httptest.Server {
+	t.Helper()
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if h, ok := handlers[r.URL.Path]; ok {
+			h(w, r)
+			return
+		}
+		t.Logf("stub: unhandled path %s", r.URL.Path)
+		http.NotFound(w, r)
+	}))
+}
+
+func geminiEmbedHandler(vec []float32) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"embedding": map[string]interface{}{"values": vec},
+		})
+	}
+}
+
+func collectionCreateHandler() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"id":   testCollectionUUID,
+			"name": "knowledge_base",
+		})
+	}
+}
+
 func TestQueryDocuments_returnsChunks(t *testing.T) {
-	// Stub: embed endpoint returns a fixed vector
 	embedCalls := 0
 	queryCalls := 0
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/v1beta/models/text-embedding-004:embedContent":
+	srv := stubServer(t, map[string]http.HandlerFunc{
+		"/v1beta/models/text-embedding-004:embedContent": func(w http.ResponseWriter, r *http.Request) {
 			embedCalls++
-			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(map[string]interface{}{
-				"embedding": map[string]interface{}{
-					"values": []float32{0.1, 0.2, 0.3},
-				},
-			})
-		case "/api/v1/collections/knowledge_base/query":
+			geminiEmbedHandler([]float32{0.1, 0.2, 0.3})(w, r)
+		},
+		"/api/v1/collections": collectionCreateHandler(),
+		"/api/v1/collections/" + testCollectionUUID + "/query": func(w http.ResponseWriter, r *http.Request) {
 			queryCalls++
 			w.Header().Set("Content-Type", "application/json")
 			json.NewEncoder(w).Encode(map[string]interface{}{
 				"documents": [][]string{{"chunk one", "chunk two"}},
 			})
-		default:
-			http.NotFound(w, r)
-		}
-	}))
+		},
+	})
 	defer srv.Close()
 
 	c := chromadb.New(srv.URL, "fake-key", chromadb.WithGeminiBaseURL(srv.URL))
@@ -57,18 +88,15 @@ func TestQueryDocuments_returnsChunks(t *testing.T) {
 }
 
 func TestQueryDocuments_emptyResult(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/v1beta/models/text-embedding-004:embedContent":
-			json.NewEncoder(w).Encode(map[string]interface{}{
-				"embedding": map[string]interface{}{"values": []float32{0.1}},
-			})
-		case "/api/v1/collections/knowledge_base/query":
+	srv := stubServer(t, map[string]http.HandlerFunc{
+		"/v1beta/models/text-embedding-004:embedContent": geminiEmbedHandler([]float32{0.1}),
+		"/api/v1/collections":                            collectionCreateHandler(),
+		"/api/v1/collections/" + testCollectionUUID + "/query": func(w http.ResponseWriter, r *http.Request) {
 			json.NewEncoder(w).Encode(map[string]interface{}{
 				"documents": [][]string{{}},
 			})
-		}
-	}))
+		},
+	})
 	defer srv.Close()
 
 	c := chromadb.New(srv.URL, "fake-key", chromadb.WithGeminiBaseURL(srv.URL))
@@ -83,17 +111,14 @@ func TestQueryDocuments_emptyResult(t *testing.T) {
 
 func TestAddDocuments_callsChromaAdd(t *testing.T) {
 	addCalled := false
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/v1beta/models/text-embedding-004:embedContent":
-			json.NewEncoder(w).Encode(map[string]interface{}{
-				"embedding": map[string]interface{}{"values": []float32{0.1}},
-			})
-		case "/api/v1/collections/knowledge_base/add":
+	srv := stubServer(t, map[string]http.HandlerFunc{
+		"/v1beta/models/text-embedding-004:embedContent": geminiEmbedHandler([]float32{0.1}),
+		"/api/v1/collections":                            collectionCreateHandler(),
+		"/api/v1/collections/" + testCollectionUUID + "/add": func(w http.ResponseWriter, r *http.Request) {
 			addCalled = true
 			w.WriteHeader(http.StatusCreated)
-		}
-	}))
+		},
+	})
 	defer srv.Close()
 
 	c := chromadb.New(srv.URL, "fake-key", chromadb.WithGeminiBaseURL(srv.URL))

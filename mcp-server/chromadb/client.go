@@ -20,6 +20,7 @@ type Client struct {
 	geminiBaseURL string
 	apiKey        string
 	http          *http.Client
+	collectionID  string
 }
 
 type Option func(*Client)
@@ -39,6 +40,44 @@ func New(chromaBaseURL, apiKey string, opts ...Option) *Client {
 		o(c)
 	}
 	return c
+}
+
+// getOrCreateCollection fetches or creates the "knowledge_base" collection and
+// caches its UUID so subsequent calls reuse it without an extra round-trip.
+func (c *Client) getOrCreateCollection(ctx context.Context) (string, error) {
+	if c.collectionID != "" {
+		return c.collectionID, nil
+	}
+
+	body, _ := json.Marshal(map[string]interface{}{
+		"name":           "knowledge_base",
+		"get_or_create":  true,
+	})
+	url := fmt.Sprintf("%s/api/v1/collections", c.chromaBaseURL)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("chromadb get_or_create collection: %w", err)
+	}
+	defer resp.Body.Close()
+
+	var result struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return "", fmt.Errorf("chromadb collection decode: %w", err)
+	}
+	if result.ID == "" {
+		return "", fmt.Errorf("chromadb returned empty collection ID")
+	}
+	c.collectionID = result.ID
+	return c.collectionID, nil
 }
 
 func (c *Client) embedText(ctx context.Context, text string) ([]float32, error) {
@@ -72,6 +111,11 @@ func (c *Client) embedText(ctx context.Context, text string) ([]float32, error) 
 }
 
 func (c *Client) QueryDocuments(ctx context.Context, query string, nResults int) ([]string, error) {
+	collID, err := c.getOrCreateCollection(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	vec, err := c.embedText(ctx, query)
 	if err != nil {
 		return nil, err
@@ -81,7 +125,7 @@ func (c *Client) QueryDocuments(ctx context.Context, query string, nResults int)
 		"query_embeddings": [][]float32{vec},
 		"n_results":        nResults,
 	})
-	url := fmt.Sprintf("%s/api/v1/collections/knowledge_base/query", c.chromaBaseURL)
+	url := fmt.Sprintf("%s/api/v1/collections/%s/query", c.chromaBaseURL, collID)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
@@ -107,6 +151,11 @@ func (c *Client) QueryDocuments(ctx context.Context, query string, nResults int)
 }
 
 func (c *Client) AddDocuments(ctx context.Context, docs []Document) error {
+	collID, err := c.getOrCreateCollection(ctx)
+	if err != nil {
+		return err
+	}
+
 	ids := make([]string, len(docs))
 	documents := make([]string, len(docs))
 	metadatas := make([]map[string]string, len(docs))
@@ -129,7 +178,7 @@ func (c *Client) AddDocuments(ctx context.Context, docs []Document) error {
 		"metadatas":  metadatas,
 		"embeddings": embeddings,
 	})
-	url := fmt.Sprintf("%s/api/v1/collections/knowledge_base/add", c.chromaBaseURL)
+	url := fmt.Sprintf("%s/api/v1/collections/%s/add", c.chromaBaseURL, collID)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
 		return err

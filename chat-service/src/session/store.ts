@@ -3,17 +3,21 @@ import { BaseMessage } from "@langchain/core/messages";
 const SESSION_TTL_MS = 30 * 60 * 1000;
 const MAX_MESSAGES = 20;
 
+/** Module-level monotonic counter for LRU ordering (never overflows in practice). */
+let _accessOrder = 0;
+
 interface Session {
   messages: BaseMessage[];
+  /** Monotonic counter value set on every access — used for LRU ordering. */
   lastAccessed: number;
+  /** Real timestamp (Date.now()) set on every access — used for TTL expiry. */
+  lastAccessedAt: number;
 }
 
 export class SessionStore {
   private sessions: Map<string, Session> = new Map();
   private readonly maxCount: number;
   private evictionTimer: NodeJS.Timeout;
-  private lastAccessTimeMs: number = 0;
-  private accessCounterInMs: number = 0;
 
   constructor(maxCount?: number) {
     this.maxCount =
@@ -22,23 +26,11 @@ export class SessionStore {
     this.evictionTimer.unref();
   }
 
-  private getTimestamp(): number {
-    const now = Date.now();
-    if (now > this.lastAccessTimeMs) {
-      this.lastAccessTimeMs = now;
-      this.accessCounterInMs = 0;
-    } else {
-      this.accessCounterInMs++;
-    }
-    // Return: (timestamp << 16) | counter
-    // This ensures sub-millisecond ordering while staying within safe integer range
-    return (now << 16) | this.accessCounterInMs;
-  }
-
   get(sessionId: string): BaseMessage[] {
     const session = this.sessions.get(sessionId);
     if (!session) return [];
-    session.lastAccessed = this.getTimestamp();
+    session.lastAccessed = ++_accessOrder;
+    session.lastAccessedAt = Date.now();
     return session.messages;
   }
 
@@ -48,8 +40,11 @@ export class SessionStore {
       this.evictLeastRecentlyUsed();
     }
     const capped = messages.slice(-MAX_MESSAGES);
-    const now = this.getTimestamp();
-    this.sessions.set(sessionId, { messages: capped, lastAccessed: now });
+    this.sessions.set(sessionId, {
+      messages: capped,
+      lastAccessed: ++_accessOrder,
+      lastAccessedAt: Date.now(),
+    });
   }
 
   size(): number {
@@ -57,9 +52,9 @@ export class SessionStore {
   }
 
   private evictExpired(): void {
-    const cutoff = (Date.now() - SESSION_TTL_MS) << 16;
+    const cutoff = Date.now() - SESSION_TTL_MS;
     for (const [id, session] of this.sessions) {
-      if (session.lastAccessed < cutoff) {
+      if (session.lastAccessedAt < cutoff) {
         this.sessions.delete(id);
       }
     }
@@ -67,10 +62,10 @@ export class SessionStore {
 
   private evictLeastRecentlyUsed(): void {
     let oldestId: string | null = null;
-    let oldestTime = Infinity;
+    let oldestOrder = Infinity;
     for (const [id, session] of this.sessions) {
-      if (session.lastAccessed < oldestTime) {
-        oldestTime = session.lastAccessed;
+      if (session.lastAccessed < oldestOrder) {
+        oldestOrder = session.lastAccessed;
         oldestId = id;
       }
     }
