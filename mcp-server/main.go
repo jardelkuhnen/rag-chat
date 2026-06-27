@@ -18,10 +18,11 @@ func pingHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
-	chromaURL := getenv("CHROMADB_URL", "http://chromadb:8000")
-	geminiKey := os.Getenv("GEMINI_API_KEY")
+	chromaURL      := getenv("CHROMADB_URL", "http://chromadb:8000")
+	geminiKey      := os.Getenv("GEMINI_API_KEY")
+	embeddingModel := getenv("GEMINI_EMBEDDING_MODEL", "text-embedding-004")
 
-	client := chromadb.New(chromaURL, geminiKey)
+	client := chromadb.New(chromaURL, geminiKey, chromadb.WithEmbeddingModel(embeddingModel))
 
 	log.Println("loading seed documents...")
 	if err := ingest.LoadSeed(context.Background(), client, "seed/seed.json"); err != nil {

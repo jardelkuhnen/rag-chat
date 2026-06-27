@@ -16,11 +16,12 @@ type Document struct {
 }
 
 type Client struct {
-	chromaBaseURL string
-	geminiBaseURL string
-	apiKey        string
-	http          *http.Client
-	collectionID  string
+	chromaBaseURL  string
+	geminiBaseURL  string
+	apiKey         string
+	embeddingModel string
+	http           *http.Client
+	collectionID   string
 }
 
 type Option func(*Client)
@@ -29,12 +30,17 @@ func WithGeminiBaseURL(url string) Option {
 	return func(c *Client) { c.geminiBaseURL = url }
 }
 
+func WithEmbeddingModel(model string) Option {
+	return func(c *Client) { c.embeddingModel = model }
+}
+
 func New(chromaBaseURL, apiKey string, opts ...Option) *Client {
 	c := &Client{
-		chromaBaseURL: chromaBaseURL,
-		geminiBaseURL: "https://generativelanguage.googleapis.com",
-		apiKey:        apiKey,
-		http:          &http.Client{Timeout: 5 * time.Second},
+		chromaBaseURL:  chromaBaseURL,
+		geminiBaseURL:  "https://generativelanguage.googleapis.com",
+		apiKey:         apiKey,
+		embeddingModel: "text-embedding-004",
+		http:           &http.Client{Timeout: 5 * time.Second},
 	}
 	for _, o := range opts {
 		o(c)
@@ -86,7 +92,7 @@ func (c *Client) embedText(ctx context.Context, text string) ([]float32, error) 
 			"parts": []map[string]string{{"text": text}},
 		},
 	})
-	url := fmt.Sprintf("%s/v1beta/models/text-embedding-004:embedContent?key=%s", c.geminiBaseURL, c.apiKey)
+	url := fmt.Sprintf("%s/v1beta/models/%s:embedContent?key=%s", c.geminiBaseURL, c.embeddingModel, c.apiKey)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
 		return nil, err

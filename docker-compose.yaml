@@ -23,6 +23,7 @@ services:
     environment:
       - CHROMADB_URL=http://chromadb:8000
       - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - GEMINI_EMBEDDING_MODEL=${GEMINI_EMBEDDING_MODEL:-text-embedding-004}
     depends_on:
       chromadb:
         condition: service_healthy
@@ -44,6 +45,7 @@ services:
     environment:
       - MCP_SERVER_URL=http://mcp-server:8080
       - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.0-flash}
       - SESSION_MAX_COUNT=${SESSION_MAX_COUNT:-10000}
       - SYSTEM_PROMPT=${SYSTEM_PROMPT:-}
     depends_on:

@@ -18,7 +18,7 @@ export function buildAgent(mcpClient: MCPClient) {
   const systemPrompt = process.env.SYSTEM_PROMPT ?? DEFAULT_SYSTEM_PROMPT;
 
   const model = new ChatGoogleGenerativeAI({
-    model: "gemini-2.0-flash",
+    model: process.env.GEMINI_MODEL ?? "gemini-2.0-flash",
     apiKey: process.env.GEMINI_API_KEY,
   });
 
