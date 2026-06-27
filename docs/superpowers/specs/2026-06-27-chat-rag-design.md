@@ -207,7 +207,8 @@ Startup order: `chromadb` → `mcp-server` (runs seed on startup) → `chat-serv
 
 | Variable | Service | Description |
 |---|---|---|
-| `GEMINI_API_KEY` | chat-service | Gemini LLM + embedding API key |
+| `GEMINI_API_KEY` | chat-service | Gemini LLM (`gemini-2.0-flash`) API key |
+| `GEMINI_API_KEY` | mcp-server | Gemini embedding (`gemini-embedding-2`) API key |
 | `MCP_SERVER_URL` | chat-service | URL of mcp-server (e.g. `http://mcp-server:8080`) |
 | `CHROMADB_URL` | mcp-server | URL of ChromaDB (e.g. `http://chromadb:8000`) |
 
