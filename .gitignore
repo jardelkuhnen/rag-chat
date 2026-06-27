@@ -1,0 +1,19 @@
+# env
+.env
+.env.local
+
+# Node
+chat-service/node_modules/
+chat-service/dist/
+
+# Go binaries
+mcp-server/mcp-server
+
+# Docker volumes
+chroma_data/
+
+# Claude Code local overrides (personal settings, not shared)
+.claude/settings.local.json
+
+# Git worktrees (used for parallel agent execution)
+.worktrees/
