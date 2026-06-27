@@ -19,7 +19,7 @@ export function buildAgent(mcpClient: MCPClient) {
 
   const model = new ChatGoogleGenerativeAI({
     model: process.env.GEMINI_MODEL ?? "gemini-3.5-flash",
-    apiKey: process.env.GEMINI_API_KEY ?? "AQ.Ab8RN6JRFvtknVdZ6WHZP6xSQTEQfoG03ftNBSDpS0pky9GxQw",
+    apiKey: process.env.GEMINI_API_KEY,
   });
 
   const tools = [createGetContextTool(mcpClient)];
